@@ -43,7 +43,8 @@ class MultiHeadAttention(nn.Module):
         # Attention scores: how relevant is every token to every other token
         attn_scores = queries @ keys.transpose(2, 3)  # (b, num_heads, num_tokens, num_tokens)
 
-        attn_weights = torch.softmax(attn_scores, dim=-1)
+        # Scale by sqrt(head_dim) to keep softmax from becoming too peaky
+        attn_weights = torch.softmax(attn_scores / keys.shape[-1] ** 0.5, dim=-1)
 
         # Weighted sum of values, then put the heads back together
         context_vec = (attn_weights @ values).transpose(1, 2)  # (b, num_tokens, num_heads, head_dim)
