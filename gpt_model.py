@@ -2,6 +2,27 @@ import torch
 import torch.nn as nn
 
 
+# Model sizes of the original OpenAI GPT-2 family. We build the same shapes
+# so that OpenAI's pretrained weights fit into our code exactly.
+BASE_CONFIG = {
+    "vocab_size": 50257,     # number of tokens in the GPT-2 BPE tokenizer
+    "context_length": 1024,  # max tokens the model can see at once
+    "drop_rate": 0.0,        # dropout (0 when finetuning pretrained weights)
+    "qkv_bias": True,        # GPT-2 uses bias terms in the Q/K/V projections
+}
+
+MODEL_CONFIGS = {
+    "small": {"emb_dim": 768, "n_layers": 12, "n_heads": 12},    # 124M params
+    "medium": {"emb_dim": 1024, "n_layers": 24, "n_heads": 16},  # 355M params
+    "large": {"emb_dim": 1280, "n_layers": 36, "n_heads": 20},   # 774M params
+    "xl": {"emb_dim": 1600, "n_layers": 48, "n_heads": 25},      # 1558M params
+}
+
+
+def get_config(model_size):
+    return {**BASE_CONFIG, **MODEL_CONFIGS[model_size]}
+
+
 #####################################
 # Chapter 3: attention
 #####################################
@@ -63,3 +84,34 @@ class MultiHeadAttention(nn.Module):
         context_vec = context_vec.contiguous().view(b, num_tokens, self.d_out)
         context_vec = self.out_proj(context_vec)
         return context_vec
+
+
+#####################################
+# Chapter 4: the GPT architecture
+#####################################
+
+class LayerNorm(nn.Module):
+    """Normalizes each token's vector to mean 0 / variance 1, then lets the
+    model rescale (scale) and shift (shift) it. Keeps training stable."""
+
+    def __init__(self, emb_dim):
+        super().__init__()
+        self.eps = 1e-5
+        self.scale = nn.Parameter(torch.ones(emb_dim))
+        self.shift = nn.Parameter(torch.zeros(emb_dim))
+
+    def forward(self, x):
+        mean = x.mean(dim=-1, keepdim=True)
+        var = x.var(dim=-1, keepdim=True, unbiased=False)
+        norm_x = (x - mean) / torch.sqrt(var + self.eps)
+        return self.scale * norm_x + self.shift
+
+
+class GELU(nn.Module):
+    """Smooth version of ReLU used by GPT-2 (tanh approximation)."""
+
+    def forward(self, x):
+        return 0.5 * x * (1 + torch.tanh(
+            torch.sqrt(torch.tensor(2.0 / torch.pi)) *
+            (x + 0.044715 * torch.pow(x, 3))
+        ))
