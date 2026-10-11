@@ -9,3 +9,5 @@ OpenAI's pretrained GPT-2 weights and the GPT-2 tokenizer.
 
 - ch2: gpt2 uses BPE (tiktoken). common words = 1 token, rare words get split up
   e.g. "unbelievable" -> "un" + "belie" + "vable"
+- ch4.6: gpt2 reuses the token embedding matrix as the output layer (weight tying).
+  thats why my param count said 163M but the real unique count is 124M
