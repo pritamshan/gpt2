@@ -196,3 +196,27 @@ class GPTModel(nn.Module):
         x = self.final_norm(x)
         logits = self.out_head(x)  # (batch, seq_len, vocab_size)
         return logits
+
+
+#####################################
+# Chapter 5: generating text
+#####################################
+
+def text_to_token_ids(text, tokenizer):
+    encoded = tokenizer.encode(text, allowed_special={"<|endoftext|>"})
+    return torch.tensor(encoded).unsqueeze(0)  # add batch dimension
+
+
+def token_ids_to_text(token_ids, tokenizer):
+    return tokenizer.decode(token_ids.squeeze(0).tolist())  # remove batch dimension
+
+
+def generate(model, idx, max_new_tokens, context_size):
+    for _ in range(max_new_tokens):
+        idx_cond = idx[:, -context_size:]  # crop to what the model can see
+        with torch.no_grad():
+            logits = model(idx_cond)
+        logits = logits[:, -1, :]  # only the last position predicts the next token
+        idx_next = torch.argmax(logits, dim=-1, keepdim=True)
+        idx = torch.cat((idx, idx_next), dim=1)
+    return idx
