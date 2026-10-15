@@ -29,7 +29,10 @@ def download_gpt2_weights(model_size, models_dir="models"):
     if not os.path.exists(path):
         url = f"https://huggingface.co/openai-community/{HF_NAMES[model_size]}/resolve/main/model.safetensors"
         print(f"Downloading {url} ...")
-        urllib.request.urlretrieve(url, path)
+        # Download to a temp file first so an interrupted download never
+        # leaves a half-written file that looks finished
+        urllib.request.urlretrieve(url, path + ".part")
+        os.replace(path + ".part", path)
     return load_file(path)
 
 
