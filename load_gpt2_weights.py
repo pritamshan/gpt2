@@ -36,7 +36,9 @@ def download_gpt2_weights(model_size, models_dir="models"):
 def assign(left, right):
     if left.shape != right.shape:
         raise ValueError(f"Shape mismatch. Left: {left.shape}, Right: {right.shape}")
-    return torch.nn.Parameter(right.detach())
+    # .contiguous() matters on Apple Silicon: the .T views below are
+    # non-contiguous, and moving those to the "mps" GPU scrambles the weights
+    return torch.nn.Parameter(right.detach().contiguous())
 
 
 def load_weights_into_gpt(gpt, params):
