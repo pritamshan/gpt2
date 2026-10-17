@@ -76,3 +76,38 @@ class InstructionDataset(Dataset):
 
     def __len__(self):
         return len(self.data)
+
+
+def custom_collate_fn(batch, pad_token_id=50256, ignore_index=-100,
+                      allowed_max_length=None, device="cpu"):
+    """Builds a batch:
+      - pads every example to the same length with <|endoftext|> (ID 50256)
+      - targets = inputs shifted one to the right (predict the NEXT token)
+      - keeps the first <|endoftext|> as a target (so the model learns to STOP),
+        replaces the remaining padding with -100, which cross_entropy ignores
+    """
+    batch_max_length = max(len(item) + 1 for item in batch)
+
+    inputs_lst, targets_lst = [], []
+    for item in batch:
+        new_item = item.copy()
+        new_item += [pad_token_id]
+        padded = new_item + [pad_token_id] * (batch_max_length - len(new_item))
+        inputs = torch.tensor(padded[:-1])
+        targets = torch.tensor(padded[1:])
+
+        mask = targets == pad_token_id
+        indices = torch.nonzero(mask).squeeze()
+        if indices.numel() > 1:
+            targets[indices[1:]] = ignore_index
+
+        if allowed_max_length is not None:
+            inputs = inputs[:allowed_max_length]
+            targets = targets[:allowed_max_length]
+
+        inputs_lst.append(inputs)
+        targets_lst.append(targets)
+
+    inputs_tensor = torch.stack(inputs_lst).to(device)
+    targets_tensor = torch.stack(targets_lst).to(device)
+    return inputs_tensor, targets_tensor
