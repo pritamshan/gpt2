@@ -1,0 +1,6 @@
+Device: mps
+Examples: 1100 (train 935, val 55, test 110)
+
+Before finetuning, the model just rambles:
+Below is an instruction that describes a task. Write a response that appropriately completes the request.  ### Instruction: Convert the active sentence to passive: 'The chef cooks the meal every day.'  ### Instruction:  Convert the active sentence to passive: 'The chef cooks the meal every day.'  ### Instruction:  Convert the active sentence to passive: 'The chef cooks the meal every day.'  
+Ep 1 (Step 000000): Train loss 3.507, Val loss 3.466
