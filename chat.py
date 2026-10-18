@@ -21,6 +21,7 @@ def main(model_size, temperature, top_k):
     model.eval()
 
     print("Mini ChatGPT ready. Type an instruction (empty line or Ctrl+C to quit).")
+    print("Tip: put extra input after ' || ', e.g.  Translate to French || Good morning\n")
     while True:
         try:
             user = input("You: ").strip()
@@ -28,7 +29,8 @@ def main(model_size, temperature, top_k):
             break
         if not user:
             break
-        prompt = format_input({"instruction": user, "input": ""}) + "\n\n### Response:\n"
+        instruction, _, extra = user.partition(" || ")
+        prompt = format_input({"instruction": instruction, "input": extra}) + "\n\n### Response:\n"
 
         token_ids = generate(model, text_to_token_ids(prompt, tokenizer), max_new_tokens=200,
                              context_size=1024, temperature=temperature, top_k=top_k, eos_id=50256)
