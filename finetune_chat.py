@@ -191,6 +191,8 @@ def train_model_simple(model, train_loader, val_loader, optimizer, device, num_e
 def get_device():
     if torch.cuda.is_available():
         return torch.device("cuda")
+    if torch.backends.mps.is_available():  # Apple Silicon GPU
+        return torch.device("mps")
     return torch.device("cpu")
 
 
@@ -254,7 +256,7 @@ def main(model_size, num_epochs, batch_size, cpu):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Instruction-finetune GPT-2 into a mini ChatGPT")
-    parser.add_argument("--model", default="medium", choices=["small", "medium", "large", "xl"])
+    parser.add_argument("--model", default="small", choices=["small", "medium", "large", "xl"])
     parser.add_argument("--epochs", type=int, default=2)
     parser.add_argument("--batch_size", type=int, default=8)
     parser.add_argument("--cpu", action="store_true", help="force CPU even if a GPU is available")
