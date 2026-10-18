@@ -182,3 +182,81 @@ def train_model_simple(model, train_loader, val_loader, optimizer, device, num_e
         generate_and_print_sample(model, tokenizer, device, start_context)
 
     return train_losses, val_losses, track_tokens_seen
+
+
+#####################################
+# Main
+#####################################
+
+def get_device():
+    if torch.cuda.is_available():
+        return torch.device("cuda")
+    return torch.device("cpu")
+
+
+def main(model_size, num_epochs, batch_size, cpu):
+    torch.manual_seed(123)
+    device = torch.device("cpu") if cpu else get_device()
+    print("Device:", device)
+
+    # 1) Data: 85% train, 10% test, 5% validation
+    data = download_and_load_file("instruction-data.json", DATA_URL)
+    train_portion = int(len(data) * 0.85)
+    test_portion = int(len(data) * 0.1)
+    train_data = data[:train_portion]
+    test_data = data[train_portion:train_portion + test_portion]
+    val_data = data[train_portion + test_portion:]
+    print(f"Examples: {len(data)} (train {len(train_data)}, val {len(val_data)}, test {len(test_data)})")
+
+    tokenizer = tiktoken.get_encoding("gpt2")
+    customized_collate_fn = partial(custom_collate_fn, device=device, allowed_max_length=1024)
+
+    train_loader = DataLoader(InstructionDataset(train_data, tokenizer), batch_size=batch_size,
+                              collate_fn=customized_collate_fn, shuffle=True, drop_last=True)
+    val_loader = DataLoader(InstructionDataset(val_data, tokenizer), batch_size=batch_size,
+                            collate_fn=customized_collate_fn, shuffle=False, drop_last=False)
+
+    # 2) Model: pretrained GPT-2 weights in our from-scratch architecture
+    model = load_pretrained_gpt2(model_size)
+    model.to(device)
+
+    print("\nBefore finetuning, the model just rambles:")
+    generate_and_print_sample(model, tokenizer, device, format_input(val_data[0]))
+
+    # 3) Finetune
+    optimizer = torch.optim.AdamW(model.parameters(), lr=0.00005, weight_decay=0.1)
+    start_time = time.time()
+    train_model_simple(model, train_loader, val_loader, optimizer, device,
+                       num_epochs=num_epochs, eval_freq=5, eval_iter=5,
+                       start_context=format_input(val_data[0]), tokenizer=tokenizer)
+    print(f"Training completed in {(time.time() - start_time) / 60:.2f} minutes.")
+
+    # 4) Answer every test question and save, so we can judge quality later
+    model.eval()
+    for i, entry in enumerate(test_data):
+        input_text = format_input(entry)
+        token_ids = generate(model, text_to_token_ids(input_text, tokenizer).to(device),
+                             max_new_tokens=256, context_size=1024, eos_id=50256)
+        generated_text = token_ids_to_text(token_ids, tokenizer)
+        entry["model_response"] = generated_text[len(input_text):].replace("### Response:", "").strip()
+        if i < 3:
+            print(f"\n{input_text}\n\nCorrect response:\n>> {entry['output']}"
+                  f"\n\nModel response:\n>> {entry['model_response']}\n" + "-" * 40)
+
+    with open("instruction-data-with-response.json", "w") as f:
+        json.dump(test_data, f, indent=4)
+
+    os.makedirs("models", exist_ok=True)
+    save_path = f"models/gpt2-{model_size}-sft.pth"
+    torch.save(model.state_dict(), save_path)
+    print(f"Model saved as {save_path}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Instruction-finetune GPT-2 into a mini ChatGPT")
+    parser.add_argument("--model", default="medium", choices=["small", "medium", "large", "xl"])
+    parser.add_argument("--epochs", type=int, default=2)
+    parser.add_argument("--batch_size", type=int, default=8)
+    parser.add_argument("--cpu", action="store_true", help="force CPU even if a GPU is available")
+    args = parser.parse_args()
+    main(args.model, args.epochs, args.batch_size, args.cpu)
