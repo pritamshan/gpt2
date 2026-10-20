@@ -133,3 +133,12 @@ Settings from the book: lr 5e-5, weight decay 0.1, batch size 8, 2 epochs.
 ### Data split
 1,100 examples → 85% train, 5% validation (watch for overfitting), 10% test
 (answers saved to `instruction-data-with-response.json` for grading).
+
+## Limitations
+- **Small model:** 124M parameters vs. hundreds of billions for ChatGPT. It
+  handles simple tasks (grammar, conversions, short facts) and gets plenty wrong.
+- **Single turn:** no conversation memory; each message stands alone.
+- **No preference tuning** (RLHF/DPO), so it isn't trained to be helpful or safe.
+- The book uses **GPT-2 medium (355M)** for this chapter, which gives
+  noticeably better answers. We use small because medium's finetuning needs
+  ~16 GB of RAM and this Mac has 8 GB (`--model medium` switches it).

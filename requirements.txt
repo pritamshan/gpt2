@@ -1,3 +1,5 @@
-torch
+torch>=2.2
 tiktoken
 safetensors
+numpy
+packaging
